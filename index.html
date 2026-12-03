@@ -1,1 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fitness Tracker</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #1d2330; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #2563eb; --accent-soft: #e8efff;
+    --ok: #15803d; --ok-soft: #e7f6ec; --warn: #b45309; --warn-soft: #fdf3e2;
+    --danger: #b91c1c; --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218; --card: #171b23; --text: #e8eaf0; --muted: #9aa3b2;
+      --line: #2a303b; --accent: #6b9bff; --accent-soft: #1d2a45;
+      --ok: #4ade80; --ok-soft: #15291d; --warn: #fbbf24; --warn-soft: #2d2412;
+      --danger: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--text); font: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  textarea { resize: vertical; min-height: 42px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); }
+  .span2 { grid-column: span 2; } .span4 { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } .span2 { grid-column: 1 / -1; } }
+  .types { display: flex; gap: 6px; flex-wrap: wrap; }
+  .types button { flex: 1; min-width: 90px; }
+  button {
+    font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    padding: 9px 14px; border-radius: 10px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  button.link { border: none; background: none; color: var(--muted); padding: 4px 6px; }
+  button.link:hover { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .spacer { flex: 1; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .stat .v { font-size: 24px; font-weight: 700; }
+  .stat .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .hidden { display: none !important; }
+  .entries { list-style: none; margin: 0; padding: 0; }
+  .entry { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); }
+  .entry:first-child { border-top: none; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+  .t-Strength { background: #fde8e8; color: #9b1c1c; } .t-Cardio { background: #e1effe; color: #1e429f; }
+  .t-Mobility { background: #def7ec; color: #03543f; } .t-Sport { background: #fdf6b2; color: #723b13; }
+  .t-Other { background: #edebfe; color: #5521b5; }
+  @media (prefers-color-scheme: dark) {
+    .t-Strength, .t-Cardio, .t-Mobility, .t-Sport, .t-Other { background: var(--accent-soft); color: var(--text); }
+  }
+  .entry .main { flex: 1; min-width: 0; }
+  .entry .title { font-weight: 600; }
+  .entry .meta { color: var(--muted); font-size: 13px; }
+  .entry .note { font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+  .sync { font-size: 11px; padding: 2px 7px; border-radius: 999px; }
+  .sync.sent { background: var(--ok-soft); color: var(--ok); }
+  .sync.pending { background: var(--warn-soft); color: var(--warn); }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0; }
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+    font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.2); opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Fitness Tracker</h1>
+  </header>
 
+  <section class="stats" aria-label="This week">
+    <div class="stat"><div class="k">Workouts this week</div><div class="v" id="s-week">0</div></div>
+    <div class="stat"><div class="k">Minutes this week</div><div class="v" id="s-min">0</div></div>
+    <div class="stat"><div class="k">Day streak</div><div class="v" id="s-streak">0</div></div>
+    <div class="stat"><div class="k">Total logged</div><div class="v" id="s-total">0</div></div>
+  </section>
+
+  <form class="card" id="form" autocomplete="off">
+    <h2>Log a workout</h2>
+    <div class="grid">
+      <div class="span4">
+        <label>Type</label>
+        <div class="types" id="types" role="radiogroup">
+          <button type="button" data-type="Strength" class="on">Strength</button>
+          <button type="button" data-type="Cardio">Cardio</button>
+          <button type="button" data-type="Mobility">Mobility</button>
+          <button type="button" data-type="Sport">Sport</button>
+          <button type="button" data-type="Other">Other</button>
+        </div>
+      </div>
+      <div class="span2">
+        <label for="exercise">Exercise</label>
+        <input id="exercise" list="exercise-list" placeholder="e.g. Bench press" required maxlength="60">
+        <datalist id="exercise-list"></datalist>
+      </div>
+      <div class="span2">
+        <label for="date">Date</label>
+        <input id="date" type="date" required>
+      </div>
+
+      <div class="f-strength"><label for="sets">Sets</label><input id="sets" type="number" min="0" max="100" inputmode="numeric"></div>
+      <div class="f-strength"><label for="reps">Reps</label><input id="reps" type="number" min="0" max="1000" inputmode="numeric"></div>
+      <div class="f-strength"><label for="weight">Weight</label><input id="weight" type="number" min="0" max="2000" step="0.5" inputmode="decimal"></div>
+      <div class="f-strength"><label for="wunit">Unit</label><select id="wunit"><option>lb</option><option>kg</option></select></div>
+
+      <div class="f-cardio hidden"><label for="distance">Distance</label><input id="distance" type="number" min="0" max="1000" step="0.01" inputmode="decimal"></div>
+      <div class="f-cardio hidden"><label for="dunit">Unit</label><select id="dunit"><option>mi</option><option>km</option></select></div>
+      <div><label for="duration">Minutes</label><input id="duration" type="number" min="0" max="1440" inputmode="numeric"></div>
+      <div><label for="effort">Effort (1–10)</label><input id="effort" type="number" min="1" max="10" inputmode="numeric"></div>
+
+      <div class="span4">
+        <label for="notes">Notes</label>
+        <textarea id="notes" rows="1" maxlength="500" placeholder="Optional"></textarea>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button type="submit" class="primary">Add workout</button>
+      <span class="spacer"></span>
+    </div>
+  </form>
+
+  <section class="card">
+    <div class="row" style="margin-bottom:6px">
+      <h2 style="margin:0">History</h2>
+      <span class="spacer"></span>
+      <select id="filter" style="width:auto">
+        <option value="">All types</option>
+        <option>Strength</option><option>Cardio</option><option>Mobility</option><option>Sport</option><option>Other</option>
+      </select>
+    </div>
+    <ul class="entries" id="list"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Send &amp; export</h2>
+    <div class="row">
+      <button class="primary" id="send">Send new entries</button>
+      <span id="pending" class="hint" style="margin:0"></span>
+      <span class="spacer"></span>
+      <button id="csv">Download CSV</button>
+      <button id="json">Download JSON</button>
+    </div>
+    <p class="hint" id="send-hint"></p>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* Send opens a pre-filled GitHub issue in this repo; the "Save workouts" Action
+   stores it in entries/ and closes it. No token lives in this page. */
+const REPO = "natefitnesstracker/natefitnesstracker";
+
+const STORE = "fitness-tracker.v1";
+const $ = (id) => document.getElementById(id);
+const state = load();
+let type = "Strength";
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE));
+    if (s && Array.isArray(s.entries)) return s;
+  } catch (e) {}
+  return { entries: [] };
+}
+function save() { localStorage.setItem(STORE, JSON.stringify(state)); }
+
+function today() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function num(id) {
+  const v = $(id).value.trim();
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+function uid() {
+  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ---------- Form ---------- */
+function setType(t) {
+  type = t;
+  document.querySelectorAll("#types button").forEach(b => {
+    const on = b.dataset.type === t; b.classList.toggle("on", on); b.setAttribute("aria-checked", on);
+  });
+  document.querySelectorAll(".f-strength").forEach(el => el.classList.toggle("hidden", t !== "Strength"));
+  document.querySelectorAll(".f-cardio").forEach(el => el.classList.toggle("hidden", t !== "Cardio"));
+}
+$("types").addEventListener("click", e => { if (e.target.dataset.type) setType(e.target.dataset.type); });
+
+$("date").value = today();
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const exercise = $("exercise").value.trim();
+  if (!exercise) return;
+  const entry = {
+    id: uid(), date: $("date").value || today(), type, exercise,
+    sets: null, reps: null, weight: null, weightUnit: null,
+    distance: null, distanceUnit: null,
+    durationMin: num("duration"), effort: num("effort"),
+    notes: $("notes").value.trim(), createdAt: new Date().toISOString(), sent: false
+  };
+  if (type === "Strength") {
+    entry.sets = num("sets"); entry.reps = num("reps"); entry.weight = num("weight");
+    entry.weightUnit = entry.weight != null ? $("wunit").value : null;
+  }
+  if (type === "Cardio") {
+    entry.distance = num("distance");
+    entry.distanceUnit = entry.distance != null ? $("dunit").value : null;
+  }
+  if (entry.effort != null) entry.effort = Math.min(10, Math.max(1, Math.round(entry.effort)));
+  state.entries.push(entry); save();
+  ["exercise", "sets", "reps", "weight", "distance", "duration", "effort", "notes"].forEach(id => $(id).value = "");
+  $("exercise").focus();
+  render(); toast("Workout added");
+});
+
+/* ---------- Rendering ---------- */
+function describe(e) {
+  const bits = [];
+  if (e.sets != null || e.reps != null) bits.push(`${e.sets ?? "?"} × ${e.reps ?? "?"}`);
+  if (e.weight != null) bits.push(`${e.weight} ${e.weightUnit}`);
+  if (e.distance != null) bits.push(`${e.distance} ${e.distanceUnit}`);
+  if (e.durationMin != null) bits.push(`${e.durationMin} min`);
+  if (e.effort != null) bits.push(`effort ${e.effort}/10`);
+  return bits.join(" · ");
+}
+function fmtDate(s) {
+  const d = new Date(s + "T00:00:00");
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+function render() {
+  const f = $("filter").value;
+  const items = state.entries.filter(e => !f || e.type === f)
+    .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
+  const list = $("list"); list.innerHTML = "";
+  if (!items.length) {
+    const li = document.createElement("li"); li.className = "empty";
+    li.textContent = state.entries.length ? "Nothing of this type yet." : "No workouts yet. Log your first one above.";
+    list.appendChild(li);
+  }
+  for (const e of items) {
+    const li = document.createElement("li"); li.className = "entry";
+    const badge = document.createElement("span"); badge.className = "badge t-" + e.type; badge.textContent = e.type;
+    const main = document.createElement("div"); main.className = "main";
+    const title = document.createElement("div"); title.className = "title"; title.textContent = e.exercise;
+    const meta = document.createElement("div"); meta.className = "meta";
+    meta.textContent = fmtDate(e.date) + (describe(e) ? " · " + describe(e) : "") + " ";
+    const sync = document.createElement("span"); sync.className = "sync " + (e.sent ? "sent" : "pending");
+    sync.textContent = e.sent ? "sent" : "not sent"; meta.appendChild(sync);
+    main.append(title, meta);
+    if (e.notes) { const n = document.createElement("div"); n.className = "note"; n.textContent = e.notes; main.appendChild(n); }
+    const del = document.createElement("button"); del.className = "link"; del.title = "Delete"; del.textContent = "✕";
+    del.setAttribute("aria-label", "Delete " + e.exercise);
+    del.addEventListener("click", () => {
+      state.entries = state.entries.filter(x => x.id !== e.id); save(); render(); toast("Deleted");
+    });
+    li.append(badge, main, del); list.appendChild(li);
+  }
+  // exercise suggestions
+  const dl = $("exercise-list"); dl.innerHTML = "";
+  [...new Set(state.entries.map(e => e.exercise))].slice(-30).forEach(x => {
+    const o = document.createElement("option"); o.value = x; dl.appendChild(o);
+  });
+  renderStats(); updateSendUI();
+}
+function renderStats() {
+  const now = new Date(); const day = (now.getDay() + 6) % 7; // Monday = 0
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day);
+  const wk = state.entries.filter(e => new Date(e.date + "T00:00:00") >= monday);
+  $("s-week").textContent = new Set(wk.map(e => e.date)).size;
+  $("s-min").textContent = wk.reduce((a, e) => a + (e.durationMin || 0), 0);
+  $("s-total").textContent = state.entries.length;
+  const days = new Set(state.entries.map(e => e.date));
+  let streak = 0; const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const key = (x) => new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (!days.has(key(d))) d.setDate(d.getDate() - 1); // today not logged yet doesn't break the streak
+  while (days.has(key(d))) { streak++; d.setDate(d.getDate() - 1); }
+  $("s-streak").textContent = streak;
+}
+$("filter").addEventListener("change", render);
+
+/* ---------- Sending ---------- */
+const FIELDS = ["id", "date", "type", "exercise", "sets", "reps", "weight", "weightUnit", "distance", "distanceUnit", "durationMin", "effort", "notes", "createdAt"];
+const clean = (e) => Object.fromEntries(FIELDS.map(k => [k, e[k] ?? null]));
+const pendingEntries = () => state.entries.filter(e => !e.sent);
+
+function updateSendUI() {
+  const n = pendingEntries().length;
+  $("pending").textContent = n ? `${n} not sent yet` : "All caught up";
+  $("send").disabled = n === 0;
+  $("send-hint").textContent = "Workouts are kept in this browser. Send opens a pre-filled GitHub issue; once you submit it, it's saved to the repo's entries folder automatically.";
+}
+
+$("send").addEventListener("click", () => {
+  const batch = pendingEntries();
+  if (!batch.length) return;
+  // Keep the URL a safe length by sending at most 40 entries at a time.
+  const chunk = batch.slice(0, 40);
+  const body = "This entry was sent from the Fitness Tracker page. Please submit it without editing.\n\n```json\n"
+    + JSON.stringify({ entries: chunk.map(clean) }, null, 1) + "\n```\n";
+  const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent("[workout] " + chunk.length + (chunk.length === 1 ? " entry" : " entries"))}&body=${encodeURIComponent(body)}`;
+  window.open(url, "_blank", "noopener");
+  chunk.forEach(e => e.sent = true); save(); render();
+  toast(batch.length > chunk.length ? "Opened GitHub. Press Send again for the rest." : "Opened GitHub. Submit the issue to save it.");
+});
+
+/* ---------- Export ---------- */
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$("json").addEventListener("click", () =>
+  download(`workouts-${today()}.json`, JSON.stringify({ entries: state.entries.map(clean) }, null, 2), "application/json"));
+$("csv").addEventListener("click", () => {
+  const esc = (v) => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const rows = [FIELDS.join(",")].concat(state.entries.map(e => FIELDS.map(k => e[k]).map(esc).join(",")));
+  download(`workouts-${today()}.csv`, rows.join("\n"), "text/csv");
+});
+
+setType("Strength");
+render();
+</script>
+</body>
+</html>
