@@ -1,0 +1,77 @@
+# Saves workouts sent from the tracker page (as "[entry] <name>" issues)
+# into entries/<name>/ as JSON files, then closes the issue.
+# Uses the built-in GITHUB_TOKEN, so no secrets are needed.
+name: Save tracker entry
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: save-entry
+  cancel-in-progress: false
+
+jobs:
+  save:
+    if: startsWith(github.event.issue.title, '[entry]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const reply = async (msg, ok) => {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: msg });
+              await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed',
+                state_reason: ok ? 'completed' : 'not_planned' });
+            };
+
+            // The body is untrusted text: parse it as JSON only, never run it.
+            const m = (issue.body || '').match(/```json\s*([\s\S]*?)```/);
+            let data;
+            try { data = JSON.parse(m ? m[1] : ''); } catch { data = null; }
+            if (!data || typeof data !== 'object') return reply('Could not read this entry, so it was not saved.', false);
+
+            const TYPES = ['Strength', 'Cardio', 'Mobility', 'Sport', 'Other'];
+            const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : null;
+            const n = (v, max) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max) ? v : null;
+            const unit = (v, ok) => ok.includes(v) ? v : null;
+
+            const user = str(data.user, 40);
+            const slug = (user || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+            if (!slug) return reply('This entry has no name, so it was not saved.', false);
+            if (!Array.isArray(data.entries) || data.entries.length === 0 || data.entries.length > 200)
+              return reply('This entry has no workouts, so it was not saved.', false);
+
+            const entries = [];
+            for (const e of data.entries) {
+              if (!e || typeof e !== 'object') continue;
+              const date = /^\d{4}-\d{2}-\d{2}$/.test(e.date) ? e.date : null;
+              const exercise = str(e.exercise, 60);
+              if (!date || !exercise) continue;
+              entries.push({
+                id: str(e.id, 64), date, type: TYPES.includes(e.type) ? e.type : 'Other', exercise,
+                sets: n(e.sets, 100), reps: n(e.reps, 1000), weight: n(e.weight, 2000),
+                weightUnit: unit(e.weightUnit, ['lb', 'kg']), distance: n(e.distance, 1000),
+                distanceUnit: unit(e.distanceUnit, ['mi', 'km']), durationMin: n(e.durationMin, 1440),
+                effort: n(e.effort, 10), notes: str(e.notes, 500) || '',
+                createdAt: str(e.createdAt, 40),
+              });
+            }
+            if (!entries.length) return reply('None of the workouts in this entry were valid, so nothing was saved.', false);
+
+            const record = {
+              user, receivedAt: new Date().toISOString(), source: `issue #${issue.number}`,
+              githubUser: issue.user.login, entries,
+            };
+            const path = `entries/${slug}/${record.receivedAt.slice(0, 10)}-issue-${issue.number}.json`;
+            await github.rest.repos.createOrUpdateFileContents({
+              ...context.repo, path,
+              message: `Save ${entries.length} workout(s) from ${slug}`,
+              content: Buffer.from(JSON.stringify(record, null, 2) + '\n').toString('base64'),
+            });
+            await reply(`Saved ${entries.length} workout(s) to \`${path}\`. Thanks!`, true);
