@@ -1,16 +1,15 @@
 # Saved entries
 
-Workouts sent from the tracker page land here, one folder per person:
+Workouts you send from the tracker page land here, one file per send:
 
 ```
-entries/<name>/<date>-<source>.json
+entries/<date>-issue-<number>.json
 ```
 
 Each file looks like this:
 
 ```json
 {
-  "user": "Sam",
   "receivedAt": "2026-12-03T18:00:00.000Z",
   "source": "issue #12",
   "entries": [

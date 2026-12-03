@@ -29,8 +29,6 @@
   h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
   h2 { font-size: 16px; margin: 0 0 12px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
-  .who { display: flex; align-items: center; gap: 8px; }
-  .who input { width: 180px; }
   label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
   input, select, textarea {
     width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px;
@@ -93,10 +91,6 @@
 <div class="wrap">
   <header>
     <h1>Fitness Tracker</h1>
-    <div class="who">
-      <label for="who" class="hidden">Your name</label>
-      <input id="who" placeholder="Your name or nickname" autocomplete="nickname" maxlength="40">
-    </div>
   </header>
 
   <section class="stats" aria-label="This week">
@@ -177,11 +171,8 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-/* ---------- Settings ----------
-   RELAY_URL: address of the small relay (see relay/README.md) that saves entries
-   into the repo's entries/ folder. Leave it empty to use the GitHub issue route,
-   which needs no setup but asks the visitor to sign in to GitHub. */
-const RELAY_URL = "";
+/* Send opens a pre-filled GitHub issue in this repo; the "Save workouts" Action
+   stores it in entries/ and closes it. No token lives in this page. */
 const REPO = "natefitnesstracker/natefitnesstracker";
 
 const STORE = "fitness-tracker.v1";
@@ -194,7 +185,7 @@ function load() {
     const s = JSON.parse(localStorage.getItem(STORE));
     if (s && Array.isArray(s.entries)) return s;
   } catch (e) {}
-  return { user: "", entries: [] };
+  return { entries: [] };
 }
 function save() { localStorage.setItem(STORE, JSON.stringify(state)); }
 
@@ -227,8 +218,6 @@ function setType(t) {
 }
 $("types").addEventListener("click", e => { if (e.target.dataset.type) setType(e.target.dataset.type); });
 
-$("who").value = state.user;
-$("who").addEventListener("input", () => { state.user = $("who").value.trim(); save(); updateSendUI(); });
 $("date").value = today();
 
 $("form").addEventListener("submit", e => {
@@ -331,35 +320,17 @@ function updateSendUI() {
   const n = pendingEntries().length;
   $("pending").textContent = n ? `${n} not sent yet` : "All caught up";
   $("send").disabled = n === 0;
-  $("send-hint").textContent = RELAY_URL
-    ? "Entries are saved on this device and sent when you press Send."
-    : "Entries are saved on this device. Send opens a pre-filled GitHub issue (you'll need to be signed in to GitHub); it's saved to the tracker automatically once you submit it.";
+  $("send-hint").textContent = "Workouts are kept in this browser. Send opens a pre-filled GitHub issue; once you submit it, it's saved to the repo's entries folder automatically.";
 }
 
-$("send").addEventListener("click", async () => {
-  const user = $("who").value.trim();
-  if (!user) { $("who").focus(); toast("Add your name first"); return; }
+$("send").addEventListener("click", () => {
   const batch = pendingEntries();
   if (!batch.length) return;
-  const payload = { user, entries: batch.map(clean) };
-  if (RELAY_URL) {
-    $("send").disabled = true;
-    try {
-      const r = await fetch(RELAY_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (!r.ok) throw new Error((await r.text()) || r.status);
-      batch.forEach(e => e.sent = true); save(); render();
-      toast(`Sent ${batch.length} ${batch.length === 1 ? "entry" : "entries"}`);
-    } catch (err) {
-      toast("Couldn't send right now. Your entries are still saved here.");
-      updateSendUI();
-    }
-    return;
-  }
-  // GitHub issue route: keep the URL a safe length by sending at most 40 entries at a time.
+  // Keep the URL a safe length by sending at most 40 entries at a time.
   const chunk = batch.slice(0, 40);
   const body = "This entry was sent from the Fitness Tracker page. Please submit it without editing.\n\n```json\n"
-    + JSON.stringify({ user, entries: chunk.map(clean) }, null, 1) + "\n```\n";
-  const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent("[entry] " + user)}&body=${encodeURIComponent(body)}`;
+    + JSON.stringify({ entries: chunk.map(clean) }, null, 1) + "\n```\n";
+  const url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent("[workout] " + chunk.length + (chunk.length === 1 ? " entry" : " entries"))}&body=${encodeURIComponent(body)}`;
   window.open(url, "_blank", "noopener");
   chunk.forEach(e => e.sent = true); save(); render();
   toast(batch.length > chunk.length ? "Opened GitHub. Press Send again for the rest." : "Opened GitHub. Submit the issue to save it.");
@@ -372,10 +343,10 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 $("json").addEventListener("click", () =>
-  download(`workouts-${today()}.json`, JSON.stringify({ user: state.user, entries: state.entries.map(clean) }, null, 2), "application/json"));
+  download(`workouts-${today()}.json`, JSON.stringify({ entries: state.entries.map(clean) }, null, 2), "application/json"));
 $("csv").addEventListener("click", () => {
   const esc = (v) => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-  const rows = [["user", ...FIELDS].join(",")].concat(state.entries.map(e => [state.user, ...FIELDS.map(k => e[k])].map(esc).join(",")));
+  const rows = [FIELDS.join(",")].concat(state.entries.map(e => FIELDS.map(k => e[k]).map(esc).join(",")));
   download(`workouts-${today()}.csv`, rows.join("\n"), "text/csv");
 });
 
